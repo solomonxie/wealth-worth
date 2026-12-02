@@ -1,0 +1,72 @@
+# Outside data — exchange rates, cost of living, housing
+
+## Problem
+Three requested pages need numbers the ledger cannot produce: what a currency
+is worth, what a city costs, what a neighbourhood's houses sell for. Every one
+of them breaks the "no network" default, so each needs a source that is free,
+keyless where possible, and carries nothing about the user.
+
+## The rule this follows
+A request may leave the device only if it is: (a) triggered by opening the
+page, not by a background job; (b) cached so a second visit costs nothing;
+(c) made of public parameters only — a currency pair, a city name — never a
+balance, a payee, or an account. Anything a provider could log must be
+information the user would put in a search box anyway.
+
+## Exchange rates (shipped)
+- **Source**: ECB daily reference rates via `api.frankfurter.app`. No key, no
+  account, https, one request returns five years.
+- **Cache**: `app_settings` keys `fx_latest:EUR` (today's whole table) and
+  `fx_series:<from>:<to>` (Cost of Living's pair), each refreshed at most once a
+  day, written after the page has already rendered from cache. Quoting the
+  table against the euro — the ECB's own base — means one request covers
+  every currency on the page and every one added later: a cross rate is a
+  division, not another fetch.
+- **Page**: a list of currencies, not a From and a To. Tap one to type into
+  it on the app's own calculator pad and the rest restate the same money;
+  the list is reorderable, removable, and remembered (`fx_currencies`);
+  defaults to CAD, USD, CNY, EUR, JPY. Five rows and the full pad fit one
+  screen without scrolling.
+  Until a key is pressed (or the amount is 0), tapping a row sets it to 100
+  of that currency. "＋ Add currency" beside the rates date opens a searchable picker;
+  Edit sits beside it; the pad's big key is a two-row =. No trend chart (the series
+  fetch stays for Cost of Living).
+- Mid-market rates are labelled as such: a bank's rate will be worse, and that
+  gap is the fee.
+
+## Cost of living (shipped)
+No free keyless API exists: Numbeo's is paid per call and its terms forbid
+scraping, Teleport's is dead. So the page carries two kinds of number and
+never confuses them: the shipped estimate and the user's own exact figure.
+
+- **Shipped table** — 17 cities, eight monthly buckets, each in the city's own
+  currency, compiled from published rent/price surveys and stamped with the
+  date it was compiled (`market/costOfLiving.ts`).
+- **The exact half is the user's own**: six-month average spending in the
+  categories they map to each bucket, from their own ledger.
+- **Conversion** reuses the Exchange page's cached ECB rates — no second
+  source, no second request.
+- **Shape**: a scatter, city cost across against your spending up, with a
+  parity diagonal. Distance from the line is the finding; paired bars would
+  have buried it.
+- No request for city figures at all: the table ships with the app, updated
+  by a release, not a fetch.
+
+## Housing — prices and a shortlist (shipped)
+Two halves, and only one of them needs the internet.
+- **Local half (shipped, migration 033)**: a shortlist of houses being
+  considered. Each is a record with the fields a viewing actually turns up —
+  address, community, asking price, beds/baths, floor area, lot, year built,
+  strata fee, property tax, age of roof/furnace, orientation, school
+  catchment, notes, a verdict — and a comparison view putting two or three of
+  them side by side on the same rows. This is a research notebook, and it is
+  the half that gets used.
+- **Market half (shipped as a hand-kept log)**: benchmark price by community over time
+  (Fraser Heights, Fleetwood, …). CREA/REBGV publish MLS® HPI benchmarks
+  monthly as PDFs/XLS, not as an API, and their terms restrict redistribution.
+  Realistic options: let the user type the benchmark they read (a logged
+  series, exactly like a tracking account's value log), or read a public
+  open-data feed where one exists per municipality.
+- A house links to the mortgage calculators: its asking price prefills the
+  purchase calculator, so "what would this one actually cost me" is one tap
+  from the note.
